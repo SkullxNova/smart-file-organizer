@@ -1,8 +1,10 @@
+
 import sqlite3
+import shutil
+
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-import shutil
 
 
 @dataclass(frozen=True)
@@ -21,6 +23,7 @@ class HistoryManager:
 
     def __init__(self, database_path):
         self.database_path = Path(database_path)
+
         self.database_path.parent.mkdir(
             parents=True,
             exist_ok=True
@@ -29,9 +32,13 @@ class HistoryManager:
         self._initialize_database()
 
     def _connect(self):
+        """Create a database connection."""
+
         return sqlite3.connect(self.database_path)
 
     def _initialize_database(self):
+        """Create the history table if it does not exist."""
+
         with self._connect() as connection:
             connection.execute("""
                 CREATE TABLE IF NOT EXISTS history (
@@ -87,7 +94,22 @@ class HistoryManager:
     def undo_move(self, history_id):
         """Safely reverse a previously recorded file movement."""
 
-        with self._connect() as connection:
+        if (
+            isinstance(history_id, bool)
+            or not isinstance(history_id, int)
+            or history_id <= 0
+        ):
+            raise ValueError("Invalid history ID.")
+
+        connection = self._connect()
+        file_moved = False
+        source = None
+        destination = None
+
+        try:
+            # Lock the database transaction against competing writers.
+            connection.execute("BEGIN IMMEDIATE")
+
             row = connection.execute(
                 """
                 SELECT source, destination, undone
@@ -97,38 +119,91 @@ class HistoryManager:
                 (history_id,)
             ).fetchone()
 
-        if row is None:
-            raise ValueError("History entry not found.")
+            if row is None:
+                raise ValueError("History entry not found.")
 
-        source = Path(row[0])
-        destination = Path(row[1])
-        already_undone = bool(row[2])
+            source = Path(row[0])
+            destination = Path(row[1])
 
-        if already_undone:
-            raise ValueError("This movement has already been undone.")
+            if bool(row[2]):
+                raise ValueError(
+                    "This movement has already been undone."
+                )
 
-        if not destination.is_file():
-            raise FileNotFoundError(
-                f"Moved file not found: {destination}"
+            if not destination.is_file():
+                raise FileNotFoundError(
+                    f"Moved file not found: {destination}"
+                )
+
+            if source.exists():
+                raise FileExistsError(
+                    f"Original location already contains a file: {source}"
+                )
+
+            source.parent.mkdir(
+                parents=True,
+                exist_ok=True
             )
 
-        if source.exists():
-            raise FileExistsError(
-                f"Original location already contains a file: {source}"
+            # Move the file while the database transaction is active.
+            shutil.move(
+                str(destination),
+                str(source)
             )
 
-        source.parent.mkdir(parents=True, exist_ok=True)
+            file_moved = True
 
-        shutil.move(str(destination), str(source))
-
-        with self._connect() as connection:
-            connection.execute(
+            cursor = connection.execute(
                 """
                 UPDATE history
                 SET undone = 1
-                WHERE id = ?
+                WHERE id = ? AND undone = 0
                 """,
                 (history_id,)
             )
 
-        return True
+            if cursor.rowcount != 1:
+                raise RuntimeError(
+                    "History entry could not be updated."
+                )
+
+            connection.commit()
+
+            return True
+
+        except Exception as error:
+            try:
+                connection.rollback()
+            except sqlite3.Error:
+                pass
+
+            if file_moved:
+                try:
+                    destination.parent.mkdir(
+                        parents=True,
+                        exist_ok=True
+                    )
+
+                    if destination.exists():
+                        raise FileExistsError(
+                            "Cannot restore the moved file because "
+                            f"the destination is occupied: {destination}"
+                        )
+
+                    shutil.move(
+                        str(source),
+                        str(destination)
+                    )
+
+                except OSError as rollback_error:
+                    raise RuntimeError(
+                        "Undo failed and the file could not be "
+                        f"restored to its previous location. "
+                        f"Original error: {error}. "
+                        f"Recovery error: {rollback_error}"
+                    ) from error
+
+            raise
+
+        finally:
+            connection.close()
