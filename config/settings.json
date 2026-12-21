@@ -1,0 +1,19 @@
+
+{
+    "application": {
+        "name": "Smart File Organizer Pro",
+        "version": "0.1.0"
+    },
+    "organization": {
+        "preview_before_move": true,
+        "avoid_overwriting": true,
+        "detect_duplicates": true
+    },
+    "categories": {
+        "Images": [".jpg", ".jpeg", ".png", ".gif", ".webp"],
+        "Documents": [".pdf", ".docx", ".doc", ".txt", ".xlsx"],
+        "Videos": [".mp4", ".mkv", ".avi", ".mov"],
+        "Audio": [".mp3", ".wav", ".flac"],
+        "Archives": [".zip", ".rar", ".7z"]
+    }
+}
