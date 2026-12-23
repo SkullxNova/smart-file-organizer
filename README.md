@@ -18,7 +18,8 @@
 
 | Organizer | History |
 |---|---|
-| ![History](docs/screenshots/history.png) | <img width="1357" height="695" alt="settings png" src="https://github.com/user-attachments/assets/340b5b8d-4746-4767-bdff-eeb4c103dc21" />
+| <img width="1365" height="690" alt="history png" src="https://github.com/user-attachments/assets/16d8172e-849c-42f0-b3e1-1d65219b9ea8" />
+| <img width="1357" height="695" alt="settings png" src="https://github.com/user-attachments/assets/340b5b8d-4746-4767-bdff-eeb4c103dc21" />
 
 
 ## Getting started
