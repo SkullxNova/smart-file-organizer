@@ -6,7 +6,8 @@
 ![PySide6](https://img.shields.io/badge/GUI-PySide6-41CD52)
 ![Platform](https://img.shields.io/badge/Platform-Windows%2011-0078D4)
 
-![Dashboard](docs/screenshots/dashboard.png)
+<img width="1350" height="693" alt="dashboard png" src="https://github.com/user-attachments/assets/c604096f-e4be-4559-834d-9d5a92dad002" />
+
 
 ## Features
 - **Preview first:** see where each file will go before anything moves
@@ -17,7 +18,8 @@
 
 | Organizer | History |
 |---|---|
-| ![Organizer](docs/screenshots/organizer.png) | ![History](docs/screenshots/history.png) |
+| ![History](docs/screenshots/history.png) | <img width="1357" height="695" alt="settings png" src="https://github.com/user-attachments/assets/340b5b8d-4746-4767-bdff-eeb4c103dc21" />
+
 
 ## Getting started
 In PowerShell:
