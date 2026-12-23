@@ -21,6 +21,9 @@ build/
 dist/
 *.spec
 
+# Settings backups
+*.bak
+
 # Logs
 *.log
 

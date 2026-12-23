@@ -1,6 +1,7 @@
 
 import json
 import os
+import shutil
 import tempfile
 from copy import deepcopy
 from pathlib import Path
@@ -11,10 +12,14 @@ from smart_file_organizer.categorizer import FileCategorizer
 class ConfigManager:
     """Loads, validates, manages, and saves application configuration."""
 
+    # Increase this when new default extensions must reach existing users.
+    RULES_VERSION = 2
+
     DEFAULT_CONFIG = {
         "application": {
             "name": "Smart File Organizer Pro",
-            "version": "0.1.0"
+            "version": "0.1.0",
+            "rules_version": RULES_VERSION
         },
         "organization": {
             "preview_before_move": True,
@@ -49,6 +54,21 @@ class ConfigManager:
 
             merged = self._merge_defaults(loaded_config)
 
+            application = loaded_config.get("application")
+            version = (
+                application.get("rules_version", 1)
+                if isinstance(application, dict) else 1
+            )
+            outdated = (
+                "categories" in loaded_config
+                and version != self.RULES_VERSION
+            )
+
+            renamed = self._rename_reserved(merged)
+
+            if outdated:
+                self._add_new_defaults(merged)
+
             categorizer = FileCategorizer(merged["categories"])
 
             merged["categories"] = {
@@ -59,11 +79,73 @@ class ConfigManager:
 
             self.config = merged
 
+            if outdated or renamed:
+                merged["application"]["rules_version"] = self.RULES_VERSION
+                self._backup(".bak")
+                self.save()
+
         except (json.JSONDecodeError, ValueError, TypeError):
+            # Keep the unreadable file so custom rules can be recovered.
+            self._backup(".invalid.bak")
             self.config = deepcopy(self.DEFAULT_CONFIG)
             self.save()
 
         return self.config
+
+    def _backup(self, suffix):
+        """Copy the current settings file before replacing it."""
+
+        shutil.copy2(
+            self.config_path,
+            self.config_path.with_name(self.config_path.name + suffix)
+        )
+
+    @staticmethod
+    def _rename_reserved(config):
+        """Rename categories that Windows cannot create as folders."""
+
+        categories = config.get("categories")
+
+        if not isinstance(categories, dict):
+            return False
+
+        reserved = [
+            name for name in categories
+            if name.strip().casefold()
+            in FileCategorizer.RESERVED_FOLDER_NAMES
+        ]
+
+        for name in reserved:
+            categories[f"{name.strip()} files"] = categories.pop(name)
+
+        return bool(reserved)
+
+    @staticmethod
+    def _add_new_defaults(config):
+        """Add missing default extensions without moving custom ones."""
+
+        categorizer = FileCategorizer(config["categories"])
+        existing = {name.casefold(): name for name in categorizer.categories}
+
+        for default, extensions in (
+            FileCategorizer.DEFAULT_CATEGORIES.items()
+        ):
+            unassigned = extensions - set(categorizer.extension_map)
+            name = existing.get(default.casefold())
+
+            # Only Applications is new. Other missing categories were
+            # removed by the user, so they stay removed.
+            if name is None:
+                if default != "Applications" or not unassigned:
+                    continue
+
+                name = default
+                categorizer.add_category(name)
+
+            for extension in sorted(unassigned):
+                categorizer.add_extension(name, extension)
+
+        config["categories"] = categorizer.get_categories()
 
     def _merge_defaults(self, loaded):
         """Preserve default settings missing from the loaded config."""
