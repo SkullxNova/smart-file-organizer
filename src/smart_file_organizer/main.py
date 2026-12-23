@@ -1,11 +1,8 @@
-
 import sys
 
 from PySide6.QtWidgets import QApplication
 
-from smart_file_organizer.gui.main_window import (
-    SmartFileOrganizerWindow
-)
+from smart_file_organizer.gui.premium_window import PremiumWindow
 
 
 def main():
@@ -16,7 +13,7 @@ def main():
     app.setApplicationName("Smart File Organizer Pro")
     app.setOrganizationName("SkullxNova")
 
-    window = SmartFileOrganizerWindow()
+    window = PremiumWindow()
     window.show()
 
     sys.exit(app.exec())
