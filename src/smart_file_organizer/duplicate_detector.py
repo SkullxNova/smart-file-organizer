@@ -15,6 +15,10 @@ class DuplicateGroup:
 class DuplicateDetector:
     """Detects duplicate files using SHA-256 hashing."""
 
+    def __init__(self):
+        # Files that could not be read during the latest search.
+        self.errors: list[str] = []
+
     def calculate_hash(
         self,
         file_path: str | Path,
@@ -36,15 +40,24 @@ class DuplicateDetector:
     ) -> list[DuplicateGroup]:
 
         hash_groups = {}
+        sizes = {}
+        self.errors = []
 
         for file_path in files:
             path = Path(file_path)
 
-            if not path.is_file():
+            try:
+                if not path.is_file():
+                    continue
+
+                size = path.stat().st_size
+                file_hash = self.calculate_hash(path)
+
+            except OSError as error:
+                self.errors.append(f"{path}: {error}")
                 continue
 
-            file_hash = self.calculate_hash(path)
-
+            sizes[file_hash] = size
             hash_groups.setdefault(file_hash, []).append(path)
 
         duplicates = []
@@ -53,7 +66,7 @@ class DuplicateDetector:
             if len(paths) < 2:
                 continue
 
-            file_size = paths[0].stat().st_size
+            file_size = sizes[file_hash]
 
             duplicates.append(
                 DuplicateGroup(

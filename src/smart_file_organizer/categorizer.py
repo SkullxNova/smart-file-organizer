@@ -27,8 +27,18 @@ class FileCategorizer:
         "Archives": {
             ".zip", ".rar", ".7z",
             ".tar", ".gz"
+        },
+        "Applications": {
+            ".exe", ".msi"
         }
     }
+
+    # Windows does not allow folders with these names.
+    RESERVED_FOLDER_NAMES = frozenset(
+        {"con", "prn", "aux", "nul"}
+        | {f"com{number}" for number in range(1, 10)}
+        | {f"lpt{number}" for number in range(1, 10)}
+    )
 
     def __init__(self, categories=None):
         source = (
@@ -78,6 +88,11 @@ class FileCategorizer:
 
         if name.lower() == "others":
             raise ValueError("'Others' is a reserved category name.")
+
+        if name.casefold() in FileCategorizer.RESERVED_FOLDER_NAMES:
+            raise ValueError(
+                f"'{name}' is reserved by Windows and cannot be used."
+            )
 
         if not re.fullmatch(r"[A-Za-z0-9 _-]+", name):
             raise ValueError(

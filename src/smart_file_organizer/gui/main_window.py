@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from smart_file_organizer.gui.styles import APP_STYLE
+from smart_file_organizer.gui.table_items import SortableItem
 from smart_file_organizer.analyzer import FileAnalyzer
 from smart_file_organizer.scanner import FileScanner
 from smart_file_organizer.categorizer import FileCategorizer
@@ -318,7 +319,7 @@ class SmartFileOrganizerWindow(QMainWindow):
         controls_layout = QHBoxLayout()
 
         self.recursive_checkbox = QCheckBox(
-            "Include subfolders when scanning"
+            "Include subfolders (scan only; organizing moves top-level files)"
         )
 
         scan_button = QPushButton("Scan Folder")
@@ -556,7 +557,13 @@ class SmartFileOrganizerWindow(QMainWindow):
                     self, "Organization Successful", summary
                 )
 
-            self._scan_selected_folder()
+            # Refresh the table without replacing the scan statistics.
+            self._scan_selected_folder(update_dashboard=False)
+
+            self.welcome_title.setText(f"Organized {moved_count} files.")
+            self.welcome_description.setText(
+                "You can review or undo these moves in History."
+            )
 
         except (OSError, ValueError, PermissionError) as error:
             QMessageBox.critical(
@@ -701,10 +708,18 @@ class SmartFileOrganizerWindow(QMainWindow):
                         ),
                     ]
 
-                    for column, value in enumerate(values):
-                        self.duplicate_table.setItem(
-                            row, column, QTableWidgetItem(value)
-                        )
+                    order = (group_number, file_index)
+                    items = [
+                        SortableItem(values[0], order),
+                        QTableWidgetItem(values[1]),
+                        SortableItem(
+                            values[2],
+                            (group.wasted_space_bytes, *order)
+                        ),
+                    ]
+
+                    for column, item in enumerate(items):
+                        self.duplicate_table.setItem(row, column, item)
 
             self.duplicate_table.setSortingEnabled(True)
             self.duplicate_table.resizeColumnsToContents()
@@ -718,7 +733,9 @@ class SmartFileOrganizerWindow(QMainWindow):
                 f"{self.duplicates_found} redundant copies | "
                 f"Wasted space: "
                 f"{self._format_file_size(total_wasted_space)} | "
-                f"Scanning errors: {len(scan_result.errors)}"
+                f"Scanning errors: {len(scan_result.errors)} | "
+                f"Unreadable files skipped: "
+                f"{len(self.duplicate_detector.errors)}"
             )
 
         except (OSError, ValueError) as error:
@@ -824,7 +841,12 @@ class SmartFileOrganizerWindow(QMainWindow):
                 ]
 
                 for column, value in enumerate(values):
-                    item = QTableWidgetItem(str(value))
+                    if column == 0:
+                        item = SortableItem(value, entry.id)
+                    elif column == 3:
+                        item = SortableItem(value, entry.moved_at)
+                    else:
+                        item = QTableWidgetItem(str(value))
 
                     if column == 0:
                         item.setData(Qt.ItemDataRole.UserRole, entry.id)
@@ -1573,7 +1595,7 @@ class SmartFileOrganizerWindow(QMainWindow):
 
             self._invalidate_preview()
 
-    def _scan_selected_folder(self):
+    def _scan_selected_folder(self, *_, update_dashboard=True):
         folder = self.folder_input.text().strip()
 
         if not folder:
@@ -1593,11 +1615,13 @@ class SmartFileOrganizerWindow(QMainWindow):
                 recursive=self.recursive_checkbox.isChecked()
             )
 
-            self.last_analysis = result
-            self.files_scanned = result.total_files
-            self.space_analyzed = result.total_size_bytes
+            if update_dashboard:
+                self.last_analysis = result
+                self.files_scanned = result.total_files
+                self.space_analyzed = result.total_size_bytes
 
-            self._update_dashboard()
+                self._update_dashboard()
+                self._update_welcome()
 
             self.file_table.setSortingEnabled(False)
             self.file_table.setRowCount(0)
@@ -1616,7 +1640,12 @@ class SmartFileOrganizerWindow(QMainWindow):
                 ]
 
                 for column, value in enumerate(values):
-                    table_item = QTableWidgetItem(str(value))
+                    if column == 2:
+                        table_item = SortableItem(value, file_info.size_bytes)
+                    elif column == 3:
+                        table_item = SortableItem(value, file_info.modified_at)
+                    else:
+                        table_item = QTableWidgetItem(str(value))
 
                     if column == 2:
                         table_item.setTextAlignment(
@@ -1652,6 +1681,9 @@ class SmartFileOrganizerWindow(QMainWindow):
         self.stat_labels["files_organized"].setText(
             str(self.files_organized)
         )
+
+    def _update_welcome(self):
+        """Describe the latest scan on the dashboard."""
 
         if self.files_scanned > 0:
             self.welcome_title.setText(
