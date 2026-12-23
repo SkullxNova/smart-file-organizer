@@ -158,25 +158,69 @@ class SmartFileOrganizerWindow(QMainWindow):
     def _create_dashboard(self):
         page = QWidget()
         layout = QVBoxLayout(page)
-        layout.setContentsMargins(35, 30, 35, 30)
-        layout.setSpacing(22)
+        layout.setContentsMargins(30, 26, 30, 26)
+        layout.setSpacing(18)
 
         heading = QLabel("Dashboard")
         heading.setObjectName("PageTitle")
 
         description = QLabel(
-            "Welcome to Smart File Organizer Pro."
+            "A clear overview of your files and recent activity."
         )
         description.setObjectName("Subtitle")
 
         layout.addWidget(heading)
         layout.addWidget(description)
 
+        hero_card = QFrame()
+        hero_card.setObjectName("ContentCard")
+        hero_card.setMinimumHeight(132)
+
+        hero_layout = QHBoxLayout(hero_card)
+        hero_layout.setContentsMargins(24, 20, 24, 20)
+        hero_layout.setSpacing(18)
+
+        hero_text_layout = QVBoxLayout()
+        hero_text_layout.setSpacing(7)
+
+        hero_eyebrow = QLabel("YOUR FILE WORKSPACE")
+        hero_eyebrow.setObjectName("Subtitle")
+
+        self.welcome_title = QLabel("Ready to organize?")
+        self.welcome_title.setObjectName("CardValue")
+        self.welcome_title.setWordWrap(True)
+
+        self.welcome_description = QLabel(
+            "Scan a folder, review the results, and organize files safely."
+        )
+        self.welcome_description.setObjectName("Subtitle")
+        self.welcome_description.setWordWrap(True)
+
+        hero_text_layout.addWidget(hero_eyebrow)
+        hero_text_layout.addWidget(self.welcome_title)
+        hero_text_layout.addWidget(self.welcome_description)
+
+        hero_button = QPushButton("Open Organizer")
+        hero_button.setObjectName("PrimaryButton")
+        hero_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        hero_button.setMinimumHeight(42)
+        hero_button.clicked.connect(
+            lambda: self.pages.setCurrentIndex(1)
+        )
+
+        hero_layout.addLayout(hero_text_layout, 1)
+        hero_layout.addWidget(hero_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(hero_card)
+
+        stats_heading = QLabel("Workspace Overview")
+        stats_heading.setObjectName("CardTitle")
+        layout.addWidget(stats_heading)
+
         cards_layout = QGridLayout()
-        cards_layout.setSpacing(16)
+        cards_layout.setHorizontalSpacing(14)
+        cards_layout.setVerticalSpacing(14)
 
         self.stat_labels = {}
-
         cards = [
             ("Files Scanned", "files_scanned", "0"),
             ("Space Analyzed", "space_analyzed", "0 B"),
@@ -187,35 +231,57 @@ class SmartFileOrganizerWindow(QMainWindow):
         for index, (title, key, value) in enumerate(cards):
             card, value_label = self._create_stat_card(title, value)
             self.stat_labels[key] = value_label
-            cards_layout.addWidget(card, index // 2, index % 2)
+            cards_layout.addWidget(card, 0, index)
 
         layout.addLayout(cards_layout)
 
-        welcome_card = QFrame()
-        welcome_card.setObjectName("ContentCard")
+        actions_heading = QLabel("Quick Actions")
+        actions_heading.setObjectName("CardTitle")
+        layout.addWidget(actions_heading)
 
-        welcome_layout = QVBoxLayout(welcome_card)
-        welcome_layout.setContentsMargins(22, 20, 22, 20)
+        actions_layout = QGridLayout()
+        actions_layout.setHorizontalSpacing(14)
+        actions_layout.setVerticalSpacing(12)
 
-        self.welcome_title = QLabel("Ready to organize?")
-        self.welcome_title.setObjectName("CardValue")
+        quick_actions = [
+            ("Organize Files", "Scan a folder and preview file movements.", "Open", 1, True),
+            ("Find Duplicates", "Identify files with identical contents.", "Explore", 2, False),
+            ("File History", "Review previous moves and restore files.", "View History", 3, False),
+        ]
 
-        self.welcome_description = QLabel(
-            "Select Organize Files from the sidebar to get started."
-        )
-        self.welcome_description.setObjectName("Subtitle")
+        for index, (title, detail, button_text, page_index, primary) in enumerate(quick_actions):
+            action_card = QFrame()
+            action_card.setObjectName("ContentCard")
+            action_layout = QVBoxLayout(action_card)
+            action_layout.setContentsMargins(16, 14, 16, 14)
+            action_layout.setSpacing(8)
 
-        welcome_layout.addWidget(self.welcome_title)
-        welcome_layout.addWidget(self.welcome_description)
+            action_title = QLabel(title)
+            action_title.setObjectName("CardTitle")
 
-        layout.addWidget(welcome_card)
+            action_description = QLabel(detail)
+            action_description.setObjectName("Subtitle")
+            action_description.setWordWrap(True)
+
+            action_button = QPushButton(button_text)
+            if primary:
+                action_button.setObjectName("PrimaryButton")
+            action_button.setCursor(Qt.CursorShape.PointingHandCursor)
+            action_button.setMinimumHeight(36)
+            action_button.clicked.connect(
+                lambda checked=False, target=page_index:
+                    self.pages.setCurrentIndex(target)
+            )
+
+            action_layout.addWidget(action_title)
+            action_layout.addWidget(action_description, 1)
+            action_layout.addWidget(action_button)
+            actions_layout.addWidget(action_card, 0, index)
+
+        layout.addLayout(actions_layout)
         layout.addStretch()
-
         self.pages.addWidget(page)
 
-    # ---------------------------------------------------------
-    # ORGANIZE FILES PAGE
-    # ---------------------------------------------------------
 
     def _create_organize_page(self):
         page = QWidget()
@@ -1612,23 +1678,28 @@ class SmartFileOrganizerWindow(QMainWindow):
     def _create_stat_card(self, title, value):
         card = QFrame()
         card.setObjectName("ContentCard")
-        card.setMinimumHeight(125)
+        card.setMinimumHeight(112)
         card.setSizePolicy(
             QSizePolicy.Policy.Expanding,
             QSizePolicy.Policy.Preferred
         )
 
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(18, 15, 18, 15)
+        layout.setContentsMargins(17, 14, 17, 14)
+        layout.setSpacing(9)
 
         title_label = QLabel(title)
         title_label.setObjectName("CardTitle")
+        title_label.setWordWrap(True)
 
         value_label = QLabel(value)
         value_label.setObjectName("CardValue")
+        value_label.setWordWrap(True)
 
         layout.addWidget(title_label)
         layout.addWidget(value_label)
         layout.addStretch()
 
         return card, value_label
+
+
